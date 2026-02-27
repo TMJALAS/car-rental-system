@@ -1,0 +1,183 @@
+laceal<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Messaging System - Kanyan</title>
+    <title>Admin Messaging System - Cental</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.15.4/css/all.css"/>
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .messaging-container {
+            max-width: 800px;
+            margin: 50px auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            padding: 30px;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px 10px 0 0;
+            margin: -30px -30px 30px -30px;
+        }
+        .btn-send {
+            background: #28a745;
+            border: none;
+            border-radius: 25px;
+            padding: 10px 30px;
+        }
+        .btn-send:hover {
+            background: #218838;
+        }
+        .contact-card {
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .contact-card:hover {
+            background-color: #f8f9fa;
+        }
+        .contact-card.selected {
+            background-color: #e3f2fd;
+            border-color: #2196f3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="messaging-container">
+            <div class="header text-center">
+                <h2><i class="fas fa-envelope me-2"></i>Admin Messaging System</h2>
+                <p class="mb-0">Select a contact and send a message</p>
+            </div>
+
+            <div class="row">
+                <div class="col-md-4">
+                    <h5>Select Contact</h5>
+                    <div id="contactList">
+                        <!-- Contacts will be populated by JavaScript -->
+                    </div>
+                </div>
+                <div class="col-md-8">
+                    <h5>Compose Message</h5>
+                    <form id="messageForm">
+                        <div class="mb-3">
+                            <label for="subject" class="form-label">Subject</label>
+                            <input type="text" class="form-control" id="subject" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="message" class="form-label">Message</label>
+                            <textarea class="form-control" id="message" rows="8" required></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-send" id="sendBtn">
+                            <i class="fas fa-paper-plane me-2"></i>Send Message
+                        </button>
+                    </form>
+                    <div id="responseMessage" class="mt-3" style="display: none;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Sample contacts data (in a real system, this would come from a backend)
+        const contacts = [
+            { id: 1, name: 'John Doe', email: 'john@example.com' },
+            { id: 2, name: 'Jane Smith', email: 'jane@example.com' },
+            { id: 3, name: 'Bob Johnson', email: 'bob@example.com' },
+            { id: 4, name: 'Alice Brown', email: 'alice@example.com' },
+            { id: 5, name: 'Charlie Wilson', email: 'charlie@example.com' }
+        ];
+
+        let selectedContact = null;
+
+        // Populate contact list
+        function populateContacts() {
+            const contactList = document.getElementById('contactList');
+            contacts.forEach(contact => {
+                const contactCard = document.createElement('div');
+                contactCard.className = 'contact-card';
+                contactCard.innerHTML = `
+                    <strong>${contact.name}</strong><br>
+                    <small class="text-muted">${contact.email}</small>
+                `;
+                contactCard.addEventListener('click', () => selectContact(contact, contactCard));
+                contactList.appendChild(contactCard);
+            });
+        }
+
+        // Select a contact
+        function selectContact(contact, card) {
+            // Remove selected class from all cards
+            document.querySelectorAll('.contact-card').forEach(c => c.classList.remove('selected'));
+            // Add selected class to clicked card
+            card.classList.add('selected');
+            selectedContact = contact;
+        }
+
+        // Handle form submission
+        document.getElementById('messageForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            if (!selectedContact) {
+                showMessage('Please select a contact first.', 'danger');
+                return;
+            }
+
+            const subject = document.getElementById('subject').value;
+            const message = document.getElementById('message').value;
+
+            // Create mailto link
+            const mailtoLink = `mailto:${selectedContact.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
+
+            // Open email client
+            window.location.href = mailtoLink;
+
+            // Show success message
+            showMessage(`Message composed for ${selectedContact.name}. Your email client should open with the message.`, 'success');
+
+            // Log to localStorage for tracking (optional)
+            logMessage(selectedContact, subject, message);
+        });
+
+        // Show response message
+        function showMessage(message, type) {
+            const responseDiv = document.getElementById('responseMessage');
+            responseDiv.className = `alert alert-${type}`;
+            responseDiv.textContent = message;
+            responseDiv.style.display = 'block';
+
+            // Hide after 5 seconds
+            setTimeout(() => {
+                responseDiv.style.display = 'none';
+            }, 5000);
+        }
+
+        // Log message to localStorage (for demonstration)
+        function logMessage(contact, subject, message) {
+            const sentMessages = JSON.parse(localStorage.getItem('sentMessages') || '[]');
+            sentMessages.push({
+                contact: contact.name,
+                email: contact.email,
+                subject: subject,
+                message: message,
+                timestamp: new Date().toISOString()
+            });
+            localStorage.setItem('sentMessages', JSON.stringify(sentMessages));
+        }
+
+        // Initialize
+        populateContacts();
+    </script>
+</body>
+</html>
