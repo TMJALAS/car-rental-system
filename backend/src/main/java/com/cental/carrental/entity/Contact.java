@@ -17,7 +17,7 @@ public class Contact {
     @Column(nullable = false)
     private String email;
 
-    @Column(nullable = false)
+    @Column
     private String subject;
 
     @Column(nullable = false, columnDefinition = "TEXT")

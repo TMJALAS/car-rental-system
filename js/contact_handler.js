@@ -36,20 +36,35 @@ async function handleContactForm(event) {
         return;
     }
 
-    // Send to Java backend
+    // Send to PHP backend
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+
     try {
-        const response = await fetch('http://localhost:8080/api/contacts', {
+        const response = await fetch('contact_handler.php', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded'
-            },
-            body: new URLSearchParams({ name, email, subject, message })
+            body: new URLSearchParams({ name, email, subject, message }),
+            signal: controller.signal
         });
+
+        clearTimeout(timeoutId);
+
+        // Check if response is OK
+        if (!response.ok) {
+            throw new Error('Server returned error: ' + response.status + ' ' + response.statusText);
+        }
+
+        // Check content type
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) {
+            throw new Error('Invalid response format from server');
+        }
+
         const result = await response.json();
 
         if (result.success) {
             responseMessage.className = 'alert alert-success';
-            responseMessage.textContent = 'Thank you for your message. We will get back to you soon!';
+            responseMessage.textContent = result.message || 'Thank you for your message. We will get back to you soon!';
             responseMessage.style.display = 'block';
             event.target.reset();
         } else {
@@ -58,37 +73,23 @@ async function handleContactForm(event) {
             responseMessage.style.display = 'block';
         }
     } catch (error) {
-        console.error('Error:', error);
-        
-        // Fallback: Save to IndexedDB when Java backend is unavailable
-        try {
-            const contactData = {
-                name: name,
-                email: email,
-                subject: subject,
-                message: message,
-                status: 'pending',
-                source: 'offline'
-            };
-            
-            const saved = await db.insertContact(contactData);
-            
-            if (saved) {
-                responseMessage.className = 'alert alert-warning';
-                responseMessage.innerHTML = 'Message saved locally! Your message will be submitted when the server is available. We will get back to you soon.';
-                responseMessage.style.display = 'block';
-                event.target.reset();
-            } else {
-                responseMessage.className = 'alert alert-danger';
-                responseMessage.textContent = 'Network error. Please try again.';
-                responseMessage.style.display = 'block';
-            }
-        } catch (dbError) {
-            console.error('Database error:', dbError);
-            responseMessage.className = 'alert alert-danger';
-            responseMessage.textContent = 'Network error. Please try again.';
-            responseMessage.style.display = 'block';
+        console.error('Contact form error:', error);
+
+        let errorMessage = 'An unexpected error occurred. Please try again.';
+
+        if (error.name === 'AbortError') {
+            errorMessage = 'Request timed out. Please check if XAMPP Apache is running and try again.';
+        } else if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
+            errorMessage = 'Cannot connect to server. Please make sure:\n1. XAMPP Apache is running\n2. You are accessing the site via http://localhost\n3. The contact_handler.php file exists';
+        } else if (error.message.includes('Invalid response format')) {
+            errorMessage = 'Server returned an invalid response. Please check PHP configuration.';
+        } else {
+            errorMessage = 'Error: ' + error.message;
         }
+
+        responseMessage.className = 'alert alert-danger';
+        responseMessage.textContent = errorMessage;
+        responseMessage.style.display = 'block';
     }
 
     // Re-enable button
@@ -101,5 +102,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const contactForm = document.getElementById('contactForm');
     if (contactForm) {
         contactForm.addEventListener('submit', handleContactForm);
+        console.log('Contact form handler attached');
+    } else {
+        console.error('Contact form not found');
     }
 });

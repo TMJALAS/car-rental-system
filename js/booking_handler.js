@@ -15,15 +15,15 @@ async function handleBookingForm(event) {
 
     const formData = new FormData(event.target);
     const car_type = formData.get('car_type') || formData.get('select') || 'Not specified';
-    const pickup_location = formData.get('pickup_location').trim();
+    const pickup_location = formData.get('pickup_location') ? formData.get('pickup_location').trim() : '';
     const dropoff_location = formData.get('dropoff_location') ? formData.get('dropoff_location').trim() : '';
-    const pickup_date = formData.get('pickup_date').trim();
-    const pickup_time = formData.get('pickup_time') || '12:00AM';
+    const pickup_date = formData.get('pickup_date') ? formData.get('pickup_date').trim() : '';
+    const pickup_time = formData.get('pickup_time') || '12:00';
     const dropoff_date = formData.get('dropoff_date') ? formData.get('dropoff_date').trim() : '';
     const dropoff_time = formData.get('dropoff_time') || '';
-    const name = formData.get('name') || 'Guest';
-    const email = formData.get('email') || 'guest@example.com';
-    const phone = formData.get('phone') || 'Not provided';
+    const name = formData.get('name') ? formData.get('name').trim() : '';
+    const email = formData.get('email') ? formData.get('email').trim() : '';
+    const phone = formData.get('phone') ? formData.get('phone').trim() : '';
 
     // Validation
     const errors = [];
@@ -63,21 +63,36 @@ async function handleBookingForm(event) {
         phone
     };
 
-    // Send to Java backend
+    // Send to PHP backend
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+
     try {
-        const response = await fetch('http://localhost:8080/api/bookings', {
+        const response = await fetch('booking_handler.php', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded'
-            },
-            body: new URLSearchParams(data)
+            body: new URLSearchParams(data),
+            signal: controller.signal
         });
+
+        clearTimeout(timeoutId);
+
+        // Check if response is OK
+        if (!response.ok) {
+            throw new Error('Server returned error: ' + response.status + ' ' + response.statusText);
+        }
+
+        // Check content type
+        const contentType = response.headers.get('content-type');
+        if (!contentType || !contentType.includes('application/json')) {
+            throw new Error('Invalid response format from server');
+        }
+
         const result = await response.json();
 
         if (result.success) {
             if (responseMessage) {
                 responseMessage.className = 'alert alert-success';
-                responseMessage.textContent = 'Booking request submitted successfully! We will contact you soon.';
+                responseMessage.textContent = result.message || 'Booking request submitted successfully! We will contact you soon.';
                 responseMessage.style.display = 'block';
             } else {
                 alert('Booking request submitted successfully! We will contact you soon.');
@@ -94,53 +109,25 @@ async function handleBookingForm(event) {
         }
     } catch (error) {
         console.error('Error:', error);
-        
-        // Fallback: Save to IndexedDB when Java backend is unavailable
-        try {
-            const bookingData = {
-                car_type: data.car_type,
-                pickup_location: data.pickup_location,
-                dropoff_location: data.dropoff_location,
-                pickup_date: data.pickup_date,
-                pickup_time: data.pickup_time,
-                dropoff_date: data.dropoff_date,
-                dropoff_time: data.dropoff_time,
-                name: data.name,
-                email: data.email,
-                phone: data.phone,
-                status: 'pending',
-                source: 'offline'
-            };
-            
-            const saved = await db.insertBooking(bookingData);
-            
-            if (saved) {
-                if (responseMessage) {
-                    responseMessage.className = 'alert alert-warning';
-                    responseMessage.innerHTML = 'Booking saved locally! Your booking will be submitted when the server is available. We will contact you soon.';
-                    responseMessage.style.display = 'block';
-                } else {
-                    alert('Booking saved locally! Your booking will be submitted when the server is available.');
-                }
-                event.target.reset();
-            } else {
-                if (responseMessage) {
-                    responseMessage.className = 'alert alert-danger';
-                    responseMessage.textContent = 'Network error. Please try again.';
-                    responseMessage.style.display = 'block';
-                } else {
-                    alert('Network error. Please try again.');
-                }
-            }
-        } catch (dbError) {
-            console.error('Database error:', dbError);
-            if (responseMessage) {
-                responseMessage.className = 'alert alert-danger';
-                responseMessage.textContent = 'Network error. Please try again.';
-                responseMessage.style.display = 'block';
-            } else {
-                alert('Network error. Please try again.');
-            }
+
+        let errorMessage = 'An unexpected error occurred. Please try again.';
+
+        if (error.name === 'AbortError') {
+            errorMessage = 'Request timed out. Please check if XAMPP Apache is running and try again.';
+        } else if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
+            errorMessage = 'Cannot connect to server. Please make sure:\n1. XAMPP Apache is running\n2. You are accessing the site via http://localhost\n3. The booking_handler.php file exists';
+        } else if (error.message.includes('Invalid response format')) {
+            errorMessage = 'Server returned an invalid response. Please check PHP configuration.';
+        } else {
+            errorMessage = 'Error: ' + error.message;
+        }
+
+        if (responseMessage) {
+            responseMessage.className = 'alert alert-danger';
+            responseMessage.textContent = errorMessage;
+            responseMessage.style.display = 'block';
+        } else {
+            alert(errorMessage);
         }
     }
 

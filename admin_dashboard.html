@@ -92,22 +92,22 @@
             document.getElementById('bookingsTable').innerHTML = '<div class="text-center"><div class="spinner-border" role="status"><span class="visually-hidden">Loading...</span></div></div>';
         }
 
-        // Load data from Java backend
+        // Load data from PHP backend
         async function loadDashboard() {
             showLoading();
             
             try {
                 // Load contacts
-                const contactsResponse = await fetch('http://localhost:8080/api/contacts');
+                const contactsResponse = await fetch('get_contacts.php');
                 
                 if (!contactsResponse.ok) {
-                    throw new Error('Backend not responding');
+                    throw new Error('Failed to fetch contacts');
                 }
                 
                 const contactsResult = await contactsResponse.json();
 
                 // Load bookings
-                const bookingsResponse = await fetch('http://localhost:8080/api/bookings');
+                const bookingsResponse = await fetch('get_bookings.php');
                 const bookingsResult = await bookingsResponse.json();
 
                 const contacts = contactsResult.success ? contactsResult.data : [];
@@ -125,7 +125,7 @@
                             <td>${contact.email}</td>
                             <td>${contact.subject || 'N/A'}</td>
                             <td>${contact.message}</td>
-                            <td>${contact.createdAt}</td>
+                            <td>${contact.created_at || 'N/A'}</td>
                         </tr>`;
                     });
                     html += '</tbody></table></div>';
@@ -139,15 +139,15 @@
                     bookings.forEach(booking => {
                         html += `<tr>
                             <td>${booking.id}</td>
-                            <td>${booking.carType}</td>
-                            <td>${booking.pickupLocation}</td>
-                            <td>${booking.dropoffLocation || 'N/A'}</td>
-                            <td>${booking.pickupDate} ${booking.pickupTime}</td>
-                            <td>${(booking.dropoffDate || '')} ${(booking.dropoffTime || '')}</td>
-                            <td>${booking.name}</td>
-                            <td>${booking.email}</td>
-                            <td>${booking.phone}</td>
-                            <td>${booking.createdAt}</td>
+                            <td>${booking.car_type || 'N/A'}</td>
+                            <td>${booking.pickup_location || 'N/A'}</td>
+                            <td>${booking.dropoff_location || 'N/A'}</td>
+                            <td>${booking.pickup_date || 'N/A'} ${booking.pickup_time || ''}</td>
+                            <td>${booking.dropoff_date || ''} ${booking.dropoff_time || ''}</td>
+                            <td>${booking.name || 'N/A'}</td>
+                            <td>${booking.email || 'N/A'}</td>
+                            <td>${booking.phone || 'N/A'}</td>
+                            <td>${booking.created_at || 'N/A'}</td>
                         </tr>`;
                     });
                     html += '</tbody></table></div>';
@@ -157,8 +157,8 @@
                 }
             } catch (error) {
                 console.error('Error loading dashboard data:', error);
-                document.getElementById('contactsTable').innerHTML = '<div class="alert alert-warning"><strong>Backend not running!</strong><br>Please start the Java backend at localhost:8080.<br><small>Error: ' + error.message + '</small></div>';
-                document.getElementById('bookingsTable').innerHTML = '<div class="alert alert-warning"><strong>Backend not running!</strong><br>Please start the Java backend at localhost:8080.<br><small>Error: ' + error.message + '</small></div>';
+                document.getElementById('contactsTable').innerHTML = '<div class="alert alert-danger"><strong>Error loading contacts!</strong><br><small>Error: ' + error.message + '</small></div>';
+                document.getElementById('bookingsTable').innerHTML = '<div class="alert alert-danger"><strong>Error loading bookings!</strong><br><small>Error: ' + error.message + '</small></div>';
                 document.getElementById('contactCount').textContent = '-';
                 document.getElementById('bookingCount').textContent = '-';
             }

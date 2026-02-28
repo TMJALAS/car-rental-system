@@ -21,7 +21,7 @@ public class ContactController {
     @PostMapping
     public ResponseEntity<Map<String, Object>> createContact(@RequestParam String name,
                                                              @RequestParam String email,
-                                                             @RequestParam String subject,
+                                                             @RequestParam(required = false) String subject,
                                                              @RequestParam String message) {
         Map<String, Object> response = new HashMap<>();
 
@@ -64,6 +64,27 @@ public class ContactController {
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", "Failed to fetch contacts: " + e.getMessage());
+            return ResponseEntity.internalServerError().body(response);
+        }
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Map<String, Object>> deleteContact(@PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            if (contactRepository.existsById(id)) {
+                contactRepository.deleteById(id);
+                response.put("success", true);
+                response.put("message", "Contact deleted successfully");
+                return ResponseEntity.ok(response);
+            } else {
+                response.put("success", false);
+                response.put("message", "Contact not found");
+                return ResponseEntity.notFound().build();
+            }
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "Failed to delete contact: " + e.getMessage());
             return ResponseEntity.internalServerError().body(response);
         }
     }

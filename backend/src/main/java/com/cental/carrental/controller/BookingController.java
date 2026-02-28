@@ -92,4 +92,25 @@ public class BookingController {
             return ResponseEntity.internalServerError().body(response);
         }
     }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Map<String, Object>> deleteBooking(@PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            if (bookingRepository.existsById(id)) {
+                bookingRepository.deleteById(id);
+                response.put("success", true);
+                response.put("message", "Booking deleted successfully");
+                return ResponseEntity.ok(response);
+            } else {
+                response.put("success", false);
+                response.put("message", "Booking not found");
+                return ResponseEntity.notFound().build();
+            }
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", "Failed to delete booking: " + e.getMessage());
+            return ResponseEntity.internalServerError().body(response);
+        }
+    }
 }
